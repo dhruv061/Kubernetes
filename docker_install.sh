@@ -1,39 +1,28 @@
 #!/bin/bash
+set -euo pipefail
 
-# Update the apt package index and install packages to allow apt to use a repository over HTTPS
+# 1. Install prerequisites
 sudo apt-get update
-sudo apt-get install -y \
-    apt-transport-https \
-    ca-certificates \
-    curl \
-    gnupg-agent \
-    software-properties-common
+sudo apt-get install -y ca-certificates curl
 
-# Add Docker's official GPG key
-curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo apt-key add -
+# 2. Add Docker's official GPG key (modern keyring method, no apt-key)
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
 
-# Verify that you now have the key with the fingerprint
-sudo apt-key fingerprint 0EBFCD88
+# 3. Add Docker repository (auto-detects architecture & Ubuntu codename)
+echo \
+  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu \
+  $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}") stable" | \
+  sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
 
-# Set up the stable Docker repository
-sudo add-apt-repository \
-   "deb [arch=amd64] https://download.docker.com/linux/ubuntu \
-   $(lsb_release -cs) \
-   stable"
-
-# Update the apt package index again
+# 4. Install Docker Engine, CLI, containerd, and Compose plugin
 sudo apt-get update
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 
-# Install the latest version of Docker Engine and containerd
-sudo apt-get install -y docker-ce docker-ce-cli containerd.io
-
-# Verify that Docker Engine is installed correctly
+# 5. Verify & add user to docker group
 sudo docker --version
-
-# Verify that Docker Engine is running
-sudo systemctl status docker
-
-# Add the current user to the docker group to run Docker commands without sudo (optional)
-sudo usermod -aG docker $USER
+sudo systemctl status docker --no-pager
+sudo usermod -aG docker "$USER"
 
 echo "Docker has been installed successfully."
